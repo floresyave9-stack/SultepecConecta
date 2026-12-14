@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SultepecConecta</string>
+    <string name="title_activity_main">SultepecConecta</string>
+    <string name="package_name">com.sultepecconecta.app</string>
+    <string name="custom_url_scheme">com.sultepecconecta.app</string>
+</resources>

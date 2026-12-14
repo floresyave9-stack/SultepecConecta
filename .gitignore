@@ -1,0 +1,31 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+backend/.venv/
+backend/venv/
+backend/venv_windows/
+backend/.venv_respaldo_20261202/
+
+# Bases de datos y respaldos
+*.db
+*.sqlite
+*.sqlite3
+respaldo_publicacion/
+cookies.txt
+
+# Fotografías locales
+backend/uploads/
+
+# Secretos
+.env
+.env.*
+!.env.example
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Sistema
+.DS_Store
+._*
+Thumbs.db

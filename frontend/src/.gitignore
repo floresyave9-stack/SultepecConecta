@@ -1,0 +1,31 @@
+
+# Entornos de Python
+backend/.venv/
+backend/venv/
+backend/venv_windows/
+backend/.venv_respaldo_20261202/
+__pycache__/
+*.pyc
+
+# Bases de datos y respaldos
+*.db
+*.sqlite
+*.sqlite3
+respaldo_publicacion/
+
+# Fotografías locales
+backend/uploads/
+
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+
+# Dependencias y compilaciones de frontend
+frontend/node_modules/
+frontend/dist/
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db
+
