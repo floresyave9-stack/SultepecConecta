@@ -6,7 +6,8 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from contextlib import contextmanager
 from functools import wraps
 from datetime import timedelta
-import sqlite3
+import psycopg
+from psycopg.rows import dict_row
 import os
 import uuid
 import re
@@ -56,10 +57,7 @@ app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=7)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-DB_PATH = os.environ.get(
-    "DATABASE_PATH",
-    os.path.join(BASE_DIR, "sultepec.db")
-)
+DATABASE_URL = os.environ.get("DATABASE_URL")
 
 UPLOAD_FOLDER = os.environ.get(
     "UPLOAD_FOLDER",
@@ -82,21 +80,22 @@ os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 @contextmanager
 def obtener_conexion():
-    conexion = sqlite3.connect(DB_PATH)
-    conexion.row_factory = sqlite3.Row
-    conexion.execute("PRAGMA foreign_keys = ON")
+    if not DATABASE_URL:
+        raise RuntimeError("Falta configurar la variable DATABASE_URL.")
+
+    conexion = psycopg.connect(
+        DATABASE_URL,
+        row_factory=dict_row
+    )
 
     try:
         yield conexion
         conexion.commit()
-
     except Exception:
         conexion.rollback()
         raise
-
     finally:
         conexion.close()
-
 
 # =========================================
 # INICIALIZAR BASE DE DATOS
@@ -427,14 +426,14 @@ def registrar_usuario():
 
             conexion.execute("""
                 INSERT INTO usuarios (usuario, contrasena)
-                VALUES (?, ?)
+                VALUES (%s, %s)
             """, (usuario, hash_contrasena))
 
         return jsonify({
             "mensaje": "Cuenta creada correctamente."
         }), 201
 
-    except sqlite3.IntegrityError:
+    except psycopg.IntegrityError:
 
         return jsonify({
             "error": "Ese nombre de usuario ya está registrado."
@@ -463,7 +462,7 @@ def iniciar_sesion():
     with obtener_conexion() as conexion:
 
         cuenta = conexion.execute(
-            "SELECT * FROM usuarios WHERE usuario = ?",
+            "SELECT * FROM usuarios WHERE usuario = %s",
             (usuario,)
         ).fetchone()
 
@@ -506,7 +505,7 @@ def consultar_sesion():
     with obtener_conexion() as conexion:
 
         usuario = conexion.execute(
-            "SELECT id, usuario FROM usuarios WHERE id = ?",
+            "SELECT id, usuario FROM usuarios WHERE id = %s",
             (usuario_id,)
         ).fetchone()
 
@@ -570,7 +569,7 @@ def listar_mis_negocios():
 
         negocios = conexion.execute("""
             SELECT * FROM negocios
-            WHERE propietario_id = ?
+            WHERE propietario_id = %s
             ORDER BY id DESC
         """, (propietario_id,)).fetchall()
 
@@ -633,7 +632,8 @@ def registrar_negocio():
                     latitud,
                     longitud
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                RETURNING id
             """, (
                 datos["nombre"],
                 datos["categoria"],
@@ -647,10 +647,10 @@ def registrar_negocio():
                 longitud
             ))
 
-            negocio_id = cursor.lastrowid
+            negocio_id = cursor.fetchone()["id"]
 
             negocio = conexion.execute(
-                "SELECT * FROM negocios WHERE id = ?",
+                "SELECT * FROM negocios WHERE id = %s",
                 (negocio_id,)
             ).fetchone()
 
@@ -688,7 +688,7 @@ def obtener_negocio(negocio_id):
     with obtener_conexion() as conexion:
 
         negocio = conexion.execute(
-            "SELECT * FROM negocios WHERE id = ?",
+            "SELECT * FROM negocios WHERE id = %s",
             (negocio_id,)
         ).fetchone()
 
@@ -735,7 +735,7 @@ def actualizar_negocio(negocio_id):
         with obtener_conexion() as conexion:
 
             actual = conexion.execute(
-                "SELECT * FROM negocios WHERE id = ?",
+                "SELECT * FROM negocios WHERE id = %s",
                 (negocio_id,)
             ).fetchone()
 
@@ -759,16 +759,16 @@ def actualizar_negocio(negocio_id):
 
             conexion.execute("""
                 UPDATE negocios SET
-                    nombre = ?,
-                    categoria = ?,
-                    descripcion = ?,
-                    horario = ?,
-                    telefono = ?,
-                    ubicacion = ?,
-                    imagen = ?,
-                    latitud = ?,
-                    longitud = ?
-                WHERE id = ?
+                    nombre = %s,
+                    categoria = %s,
+                    descripcion = %s,
+                    horario = %s,
+                    telefono = %s,
+                    ubicacion = %s,
+                    imagen = %s,
+                    latitud = %s,
+                    longitud = %s
+                WHERE id = %s
             """, (
                 datos["nombre"],
                 datos["categoria"],
@@ -783,7 +783,7 @@ def actualizar_negocio(negocio_id):
             ))
 
             negocio = conexion.execute(
-                "SELECT * FROM negocios WHERE id = ?",
+                "SELECT * FROM negocios WHERE id = %s",
                 (negocio_id,)
             ).fetchone()
 
@@ -825,7 +825,7 @@ def eliminar_negocio(negocio_id):
     with obtener_conexion() as conexion:
 
         negocio = conexion.execute(
-            "SELECT * FROM negocios WHERE id = ?",
+            "SELECT * FROM negocios WHERE id = %s",
             (negocio_id,)
         ).fetchone()
 
@@ -842,7 +842,7 @@ def eliminar_negocio(negocio_id):
         imagen_principal = negocio["imagen"]
 
         conexion.execute(
-            "DELETE FROM negocios WHERE id = ?",
+            "DELETE FROM negocios WHERE id = %s",
             (negocio_id,)
         )
 
@@ -878,8 +878,6 @@ def archivo_demasiado_grande(error):
 # =========================================
 # INICIALIZAR BASE DE DATOS
 # =========================================
-
-inicializar_db()
 
 
 # =========================================
